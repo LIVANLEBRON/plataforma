@@ -218,6 +218,12 @@
     color: var(--text-muted);
   }
 
+  /* Fix for option elements in dark mode browsers */
+  option {
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+  }
+
   /* Gradient text */
   .gradient-text {
     background: linear-gradient(135deg, #6366f1, #a78bfa, #38bdf8);

@@ -13,6 +13,7 @@ import {
     serverTimestamp,
     orderBy,
 } from "firebase/firestore";
+import { useAuth } from "@/context/AuthContext";
 import {
     ClipboardList,
     ExternalLink,
@@ -24,6 +25,7 @@ import {
 import { formatDate, getGradeColor } from "@/lib/utils";
 
 export default function AdminTareasPage() {
+    const { userData } = useAuth();
     const [submissions, setSubmissions] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState<"entregado" | "calificado">("entregado");
@@ -33,25 +35,39 @@ export default function AdminTareasPage() {
     const [saving, setSaving] = useState(false);
 
     const load = useCallback(async () => {
+        if (!userData) return;
         setLoading(true);
+
+        let allowedCourseIds: string[] = [];
+        if (userData.rol === "profesor") {
+            const coursesSnap = await getDocs(query(collection(db, "courses"), where("profesorId", "==", userData.uid)));
+            allowedCourseIds = coursesSnap.docs.map(d => d.id);
+        }
+
         const q = query(collection(db, "submissions"), where("estado", "==", filter));
         const snap = await getDocs(q);
 
-        const data = await Promise.all(
+        const allTasksSnap = await getDocs(collection(db, "tasks"));
+        const allTasks = allTasksSnap.docs.map(d => ({ id: d.id, ...d.data() as any }));
+
+        const rawData = await Promise.all(
             snap.docs.map(async (d) => {
                 const sub = { id: d.id, ...d.data() } as any;
-                const [userSnap, taskSnap] = await Promise.all([
-                    getDocs(query(collection(db, "users"), where("uid", "==", sub.userId))),
-                    getDocs(collection(db, "tasks")),
-                ]);
+                const task = allTasks.find(t => t.id === sub.taskId);
+
+                if (userData.rol === "profesor") {
+                    if (!task || !allowedCourseIds.includes(task.courseId)) return null;
+                }
+
+                const userSnap = await getDocs(query(collection(db, "users"), where("uid", "==", sub.userId)));
                 const user = userSnap.docs[0]?.data();
-                const task = taskSnap.docs.find((t) => t.id === sub.taskId)?.data();
                 return { ...sub, user, task };
             })
         );
-        setSubmissions(data);
+
+        setSubmissions(rawData.filter(Boolean));
         setLoading(false);
-    }, [filter]);
+    }, [filter, userData]);
 
     useEffect(() => { load(); }, [load]);
 

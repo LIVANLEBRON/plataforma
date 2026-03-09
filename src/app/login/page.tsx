@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { GraduationCap, LogIn, Shield } from "lucide-react";
+import Link from "next/link";
+import { GraduationCap, Shield, ArrowLeft } from "lucide-react";
 
 export default function LoginPage() {
     const { user, userData, loading, signInWithGoogle } = useAuth();
@@ -26,9 +27,33 @@ export default function LoginPage() {
 
     return (
         <div
-            className="min-h-screen hero-gradient flex items-center justify-center px-4"
+            className="min-h-screen hero-gradient flex flex-col items-center justify-center px-4 relative"
             style={{ animation: "fadeIn 0.5s ease" }}
         >
+            {/* Back Button */}
+            <Link
+                href="/"
+                style={{
+                    position: "absolute",
+                    top: "2rem",
+                    left: "2rem",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "0.5rem",
+                    color: "var(--text-secondary)",
+                    textDecoration: "none",
+                    fontSize: "0.9rem",
+                    fontWeight: 500,
+                    transition: "color 0.2s ease",
+                    zIndex: 10,
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.color = "var(--text-primary)")}
+                onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-secondary)")}
+            >
+                <ArrowLeft size={18} />
+                Volver al inicio
+            </Link>
+
             {/* Background blobs */}
             <div
                 style={{

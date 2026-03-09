@@ -36,16 +36,33 @@ export default function AdminCrearTareasPage() {
     });
 
     const load = async () => {
+        let coursesQuery = collection(db, "courses") as any;
+        if (userData?.rol === "profesor") {
+            coursesQuery = query(collection(db, "courses"), where("profesorId", "==", userData.uid));
+        }
+
         const [taskSnap, courseSnap] = await Promise.all([
             getDocs(collection(db, "tasks")),
-            getDocs(collection(db, "courses")),
+            getDocs(coursesQuery),
         ]);
-        setTasks(taskSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        setCourses(courseSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+
+        const loadedCourses = courseSnap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+        const courseIds = loadedCourses.map(c => c.id);
+
+        let loadedTasks = taskSnap.docs.map(d => ({ id: d.id, ...d.data() as any }));
+
+        if (userData?.rol === "profesor") {
+            loadedTasks = loadedTasks.filter(t => courseIds.includes(t.courseId));
+        }
+
+        setTasks(loadedTasks);
+        setCourses(loadedCourses);
         setLoading(false);
     };
 
-    useEffect(() => { load(); }, []);
+    useEffect(() => {
+        if (userData) load();
+    }, [userData]);
 
     const openCreate = () => {
         setEditing(null);

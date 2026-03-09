@@ -12,39 +12,52 @@ import {
     addDoc,
     serverTimestamp,
 } from "firebase/firestore";
-import { Users, CheckCircle, XCircle, Clock, Search, Mail } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { Users, CheckCircle, XCircle, Search, Mail } from "lucide-react";
 
 export default function AdminEstudiantesPage() {
+    const { userData } = useAuth();
     const [enrollments, setEnrollments] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState<"pendiente" | "aprobado" | "rechazado">("pendiente");
     const [search, setSearch] = useState("");
 
     const loadEnrollments = async () => {
+        if (!userData) return;
         setLoading(true);
         const q = query(collection(db, "enrollments"), where("estado", "==", filter));
         const snap = await getDocs(q);
 
-        const data = await Promise.all(
+        const allCoursesSnap = await getDocs(collection(db, "courses"));
+        const allCourses = allCoursesSnap.docs.map(d => ({ id: d.id, ...d.data() as any }));
+
+        let allowedCourseIds = allCourses.map(c => c.id);
+        if (userData.rol === "profesor") {
+            allowedCourseIds = allCourses.filter(c => c.profesorId === userData.uid).map(c => c.id);
+        }
+
+        const rawData = await Promise.all(
             snap.docs.map(async (d) => {
                 const enrollment = { id: d.id, ...d.data() } as any;
-                // Fetch user and course data
-                const [userSnap, courseSnap] = await Promise.all([
-                    getDocs(query(collection(db, "users"), where("uid", "==", enrollment.userId))),
-                    getDocs(query(collection(db, "courses"))),
-                ]);
+
+                if (userData.rol === "profesor" && !allowedCourseIds.includes(enrollment.courseId)) {
+                    return null;
+                }
+
+                const userSnap = await getDocs(query(collection(db, "users"), where("uid", "==", enrollment.userId)));
                 const user = userSnap.docs[0]?.data();
-                const course = courseSnap.docs.find((c) => c.id === enrollment.courseId)?.data();
+                const course = allCourses.find((c) => c.id === enrollment.courseId);
                 return { ...enrollment, user, course };
             })
         );
-        setEnrollments(data);
+
+        setEnrollments(rawData.filter(Boolean));
         setLoading(false);
     };
 
     useEffect(() => {
-        loadEnrollments();
-    }, [filter]);
+        if (userData) loadEnrollments();
+    }, [filter, userData]);
 
     const updateStatus = async (enrollmentId: string, userId: string, courseId: string, newStatus: string) => {
         await updateDoc(doc(db, "enrollments", enrollmentId), { estado: newStatus });

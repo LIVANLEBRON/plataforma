@@ -24,6 +24,7 @@ interface Course {
     imagenURL: string;
     activo: boolean;
     duracion?: string;
+    profesorId?: string;
 }
 
 export default function AdminCursosPage() {
@@ -33,6 +34,7 @@ export default function AdminCursosPage() {
     const [showForm, setShowForm] = useState(false);
     const [editing, setEditing] = useState<Course | null>(null);
     const [saving, setSaving] = useState(false);
+    const [profesores, setProfesores] = useState<any[]>([]);
 
     const [form, setForm] = useState({
         titulo: "",
@@ -41,19 +43,31 @@ export default function AdminCursosPage() {
         imagenURL: "",
         duracion: "",
         activo: true,
+        profesorId: "",
     });
 
-    const loadCourses = async () => {
-        const snap = await getDocs(collection(db, "courses"));
-        setCourses(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Course)));
+    const loadData = async () => {
+        // Load teachers if admin
+        if (userData?.rol === "admin") {
+            const profSnap = await getDocs(query(collection(db, "users"), where("rol", "==", "profesor")));
+            setProfesores(profSnap.docs.map(d => ({ id: d.id, ...(d.data() as any) })));
+        }
+
+        let q = collection(db, "courses") as any;
+        if (userData?.rol === "profesor") {
+            q = query(collection(db, "courses"), where("profesorId", "==", userData.uid));
+        }
+
+        const snap = await getDocs(q);
+        setCourses(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as Course)));
         setLoading(false);
     };
 
-    useEffect(() => { loadCourses(); }, []);
+    useEffect(() => { loadData(); }, [userData]);
 
     const openCreate = () => {
         setEditing(null);
-        setForm({ titulo: "", descripcion: "", precio: "", imagenURL: "", duracion: "", activo: true });
+        setForm({ titulo: "", descripcion: "", precio: "", imagenURL: "", duracion: "", activo: true, profesorId: "" });
         setShowForm(true);
     };
 
@@ -66,6 +80,7 @@ export default function AdminCursosPage() {
             imagenURL: course.imagenURL || "",
             duracion: course.duracion || "",
             activo: course.activo,
+            profesorId: course.profesorId || "",
         });
         setShowForm(true);
     };
@@ -73,35 +88,41 @@ export default function AdminCursosPage() {
     const save = async () => {
         if (!form.titulo.trim()) return;
         setSaving(true);
-        const data = {
+        const data: any = {
             titulo: form.titulo,
             descripcion: form.descripcion,
             precio: Number(form.precio) || 0,
             imagenURL: form.imagenURL,
             duracion: form.duracion,
             activo: form.activo,
-            creadoPor: userData?.uid,
         };
+
+        if (userData?.rol === "admin") {
+            data.profesorId = form.profesorId;
+        } else if (!editing && userData?.rol === "profesor") {
+            // Un profesor creando un curso se lo autoasigna
+            data.profesorId = userData.uid;
+        }
 
         if (editing) {
             await updateDoc(doc(db, "courses", editing.id), data);
         } else {
-            await addDoc(collection(db, "courses"), { ...data, createdAt: serverTimestamp() });
+            await addDoc(collection(db, "courses"), { ...data, createdAt: serverTimestamp(), creadoPor: userData?.uid });
         }
         setSaving(false);
         setShowForm(false);
-        loadCourses();
+        loadData();
     };
 
     const toggleActive = async (course: Course) => {
         await updateDoc(doc(db, "courses", course.id), { activo: !course.activo });
-        loadCourses();
+        loadData();
     };
 
     const deleteCourse = async (id: string) => {
         if (!confirm("¿Estás seguro de eliminar este curso?")) return;
         await deleteDoc(doc(db, "courses", id));
-        loadCourses();
+        loadData();
     };
 
     return (
@@ -151,6 +172,11 @@ export default function AdminCursosPage() {
                                         RD${course.precio?.toLocaleString()}
                                     </span>
                                     {course.duracion && <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{course.duracion}</span>}
+                                    {userData?.rol === "admin" && course.profesorId && (
+                                        <span style={{ fontSize: "0.75rem", color: "#8b5cf6", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                                            👨‍🏫 Asignado
+                                        </span>
+                                    )}
                                 </div>
                             </div>
 
@@ -209,6 +235,17 @@ export default function AdminCursosPage() {
                                     <input className="input-field" placeholder="Ej: 8 semanas" value={form.duracion} onChange={(e) => setForm({ ...form, duracion: e.target.value })} />
                                 </div>
                             </div>
+                            {userData?.rol === "admin" && (
+                                <div>
+                                    <label style={{ fontSize: "0.85rem", fontWeight: 600, display: "block", marginBottom: "0.375rem" }}>Asignar Profesor</label>
+                                    <select className="input-field" value={form.profesorId} onChange={(e) => setForm({ ...form, profesorId: e.target.value })}>
+                                        <option value="">Sin profesor asignado</option>
+                                        {profesores.map(p => (
+                                            <option key={p.id} value={p.id}>{p.nombre || p.email}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
                             <div>
                                 <label style={{ fontSize: "0.85rem", fontWeight: 600, display: "block", marginBottom: "0.375rem" }}>URL de imagen de portada</label>
                                 <input className="input-field" placeholder="https://..." value={form.imagenURL} onChange={(e) => setForm({ ...form, imagenURL: e.target.value })} />

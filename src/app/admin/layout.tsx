@@ -12,6 +12,7 @@ import {
     ClipboardList,
     LogOut,
     Users,
+    UserCog,
     Settings,
     ShieldCheck,
     Menu,
@@ -24,6 +25,7 @@ const adminLinks = [
     { href: "/admin/crear-tareas", label: "Crear Tareas", icon: ClipboardList },
     { href: "/admin/estudiantes", label: "Inscripciones", icon: Users },
     { href: "/admin/tareas", label: "Calificar Entregas", icon: Settings },
+    { href: "/admin/usuarios", label: "Usuarios y Roles", icon: UserCog },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -92,12 +94,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </div>
 
                 <nav style={{ flex: 1, display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-                    {adminLinks.map(({ href, label, icon: Icon }) => (
-                        <Link key={href} href={href} className={`nav-link ${pathname === href ? "active" : ""}`}>
-                            <Icon size={18} />
-                            {label}
-                        </Link>
-                    ))}
+                    {adminLinks
+                        .filter((link) => userData.rol === "admin" || link.href !== "/admin/usuarios")
+                        .map(({ href, label, icon: Icon }) => (
+                            <Link key={href} href={href} className={`nav-link ${pathname === href ? "active" : ""}`}>
+                                <Icon size={18} />
+                                {label}
+                            </Link>
+                        ))}
                 </nav>
 
                 <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "1rem" }}>

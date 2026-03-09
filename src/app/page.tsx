@@ -26,14 +26,6 @@ export default function HomePage() {
     }
   }, [user, userData, loading, router]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen hero-gradient flex items-center justify-center">
-        <div className="spinner" />
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen hero-gradient">
       {/* Navbar */}
